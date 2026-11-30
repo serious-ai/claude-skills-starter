@@ -33,7 +33,10 @@ fi
 for HD in $(git diff --cached --name-only | sed -n 's#^\(plugins/[^/]*/hooks\)/.*#\1#p' | sort -u); do
   for T in "$HD"/test_*.py; do
     [ -f "$T" ] || continue
-    python3 -I "$T" >/tmp/claude-skills-hooktest.log 2>&1 || {
+    # Git's repo variables are unset for the test. A commit in a linked worktree hands its hooks
+    # GIT_DIR, so a test that runs git in a temp folder would commit into this repo and mark it bare
+    # (November 30, 2026).
+    (unset $(git rev-parse --local-env-vars); python3 -I "$T") >/tmp/claude-skills-hooktest.log 2>&1 || {
       tail -20 /tmp/claude-skills-hooktest.log; echo "Hook test failed: $T, commit stopped."
       osascript -e "display notification \"Hook test failed: $(basename "$T"). Change left uncommitted.\" with title \"claude-skills\"" 2>/dev/null
       exit 1; }
