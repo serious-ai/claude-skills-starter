@@ -82,9 +82,9 @@ The desktop app's Code tab sessions and scheduled routines don't load plugins fr
 grep RemotePluginManager ~/Library/Logs/Claude/main.log | tail -40
 ```
 
-- A full pass (`tick sync upgrading to full pass`) ending `Sync complete: 1 downloaded` means it caught up.
+- A full pass (`tick sync upgrading to full pass`) that logs `Refreshed 1 stale user-installed plugin(s) (remote_newer)` and `Sync complete: 1 downloaded` caught up. It still logs `Delta: 0 to download`, which counts new plugins, not updates.
 - `Sync failed: net::ERR_NETWORK_CHANGED` means the Mac slept or changed networks. The next full pass catches up on its own.
-- A full pass with `Delta: 0 to download` while `main` has been ahead for over an hour means claude.ai never took the merge. Check that the merge moved the plugin's `version` (CI enforces this on pull requests), that `claude plugin validate plugins/<name>` passes, and that the plugin has no top-level `bin/` folder and stays under 5,000 files and 200 MB, since claude.ai rejects a plugin that breaks one of these and keeps serving its last good version. Then open the Claude app, Customize, Plugins, your marketplace, and press Check for updates. The Claude GitHub App needs its webhook permission approved for merges to reach claude.ai at all.
+- A full pass ending `Sync complete: 0 downloaded` while `main` has been ahead for over an hour means claude.ai never took the merge. The rpm `manifest.json` confirms it: the plugin's `updatedAt` is older than the merge. Check that the merge moved the plugin's `version` (CI enforces this on pull requests), that `claude plugin validate plugins/<name>` passes, and that the plugin has no top-level `bin/` folder and stays under 5,000 files and 200 MB, since claude.ai rejects a plugin that breaks one of these and keeps serving its last good version. Then open the Claude app, Customize, Plugins, your marketplace, and press Check for updates. The Claude GitHub App needs its webhook permission approved for merges to reach claude.ai at all.
 
 ## Layout
 
