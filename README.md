@@ -26,6 +26,7 @@ The rest of this page is the manual route and the reference.
 - **Rules that hold every run.** The `house-voice` skill ships a [Vale](https://vale.sh) style (a free, open-source prose linter). A hook in the plugin blocks outbound email drafts that break the rules, and flags them in files and Notion pages.
 - **Skills that fire when they should.** A skill's description only fires when the model happens to match it. `hooks/nudges.json` maps prompt patterns to the skill that should run, and holds the first new 80+ line code file of each session until `build-check` has run.
 - **Python that survives Homebrew upgrades.** Homebrew moves `python3` to a new version with none of your packages, and can leave broken package folders that make `pip` fail. `hooks/python_deps_check.py` runs at every session start, installs anything in `hooks/python_deps.json` that won't import, and repairs those folders. It stays silent when nothing is missing.
+- **A warning when the desktop app falls behind.** `hooks/desktop_sync_check.py` compares the desktop app's synced copy of your plugins with `main` at every session start, and speaks up once a plugin has trailed it for more than a day (macOS, with the repo cloned at `~/Developer/<repo name>`).
 - **End-of-turn auto-sync.** `scripts/autosync.sh` commits and pushes any uncommitted change after every Claude turn, for this repo and for your scheduled routines if you put them in git too.
 
 ## Quick start
@@ -69,6 +70,22 @@ A skill built in a claude.ai chat lands as an upload too. Copy it into the repo 
 10. **Every installed skill's description loads on every turn.** Keep a large third-party library in its own plugin so you can switch it off.
 11. **claude.ai and Cowork only re-sync when a pull request merges into `main`.** A direct push never reaches them. We found it after eight direct pushes left the desktop app two days behind. The post-commit hook lands every commit through a merged pull request, so never push straight to `main`.
 
+## When the desktop copy lags
+
+The desktop app's Code tab sessions and scheduled routines don't load plugins from Claude Code's cache. They load the copy claude.ai's account marketplace hands the app, mirrored into `~/Library/Application Support/Claude/local-agent-mode-sessions/<account>/<org>/rpm/plugin_<id>/`, with `manifest.json` beside it. `desktop_sync_check.py` compares that copy with `origin/main` in your clone. It looks for the clone at `~/Developer/<repo name>`, so change `CLONES` at the top of the script if yours lives elsewhere.
+
+**Normal lag is under an hour.** In our logs claude.ai took a merged pull request within seconds. The app syncs every 20 minutes, but only the hourly full pass checks installed plugins for updates. The other passes log that they kept your plugins without checking them.
+
+**To diagnose a real lag,** read the app's log:
+
+```
+grep RemotePluginManager ~/Library/Logs/Claude/main.log | tail -40
+```
+
+- A full pass (`tick sync upgrading to full pass`) ending `Sync complete: 1 downloaded` means it caught up.
+- `Sync failed: net::ERR_NETWORK_CHANGED` means the Mac slept or changed networks. The next full pass catches up on its own.
+- A full pass with `Delta: 0 to download` while `main` has been ahead for over an hour means claude.ai never took the merge. Check that the merge moved the plugin's `version` (CI enforces this on pull requests), that `claude plugin validate plugins/<name>` passes, and that the plugin has no top-level `bin/` folder and stays under 5,000 files and 200 MB, since claude.ai rejects a plugin that breaks one of these and keeps serving its last good version. Then open the Claude app, Customize, Plugins, your marketplace, and press Check for updates. The Claude GitHub App needs its webhook permission approved for merges to reach claude.ai at all.
+
 ## Layout
 
 ```
@@ -81,6 +98,8 @@ plugins/my-skills/
   hooks/hooks.json                   wires the hooks below into Claude Code
   hooks/voice_check.py               runs the Vale rules on email drafts, files and Notion writes
   hooks/nudges.py + nudges.json      prompt patterns that name the skill to run
+  hooks/python_deps_check.py         reinstalls the Python packages your hooks and scripts need
+  hooks/desktop_sync_check.py        warns when the desktop app's copy of a plugin trails main
   skills/house-voice/                example skill, with vale/ rules
   skills/build-check/                example skill
 ```

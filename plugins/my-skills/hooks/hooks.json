@@ -1,7 +1,8 @@
 {
   "hooks": {
     "SessionStart": [
-      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/python_deps_check.py\"", "timeout": 600}]}
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/python_deps_check.py\"", "timeout": 600},
+                 {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/desktop_sync_check.py\"", "timeout": 30}]}
     ],
     "UserPromptSubmit": [
       {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/nudges.py\"", "timeout": 10}]}
