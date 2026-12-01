@@ -23,12 +23,48 @@ TITLE=$(git log -1 --format=%s | cut -c1-120)
     rm -rf .git/sync.lock; mkdir .git/sync.lock 2>/dev/null || exit 0; }
   sh -c 'echo $PPID' > .git/sync.lock/pid; trap 'rm -rf .git/sync.lock' EXIT
   # One attempt: merge main in, push the sync branch, open (or reuse) its PR, wait for the check, merge.
+  # Commit as the last author with hooks off, so a fix-up commit made here doesn't start a second sync.
+  quiet_commit() {
+    git -c core.hooksPath=/dev/null -c user.name="$(git log -1 --format=%an)" \
+      -c user.email="$(git log -1 --format=%ae)" commit -q --no-edit "$@"
+  }
+  # A merge whose only conflicts are plugin.json versions (two branches bumped the same plugin)
+  # takes main's copy, and rebump() below moves it past main (December 1, 2026).
+  merge_main() {
+    git -c user.name="$(git log -1 --format=%an)" -c user.email="$(git log -1 --format=%ae)" \
+      merge -q --no-edit origin/main 2>/dev/null && return 0
+    U=$(git diff --name-only --diff-filter=U)
+    [ -n "$U" ] && ! echo "$U" | grep -qv '^plugins/[^/]*/\.claude-plugin/plugin\.json$' || {
+      git merge --abort; return 1; }
+    for F in $U; do git checkout -q --theirs -- "$F" && git add "$F"; done
+    quiet_commit
+  }
+  # Every plugin this branch changed must sit one version past main. Main can move while a sync
+  # branch waits, and the branch's own bumps can land on the same number main's other PRs took:
+  # PR #262 merged main at 1.0.275 with its own 1.0.275 and failed the version check (December 1, 2026).
+  rebump() {
+    BUMPED=
+    for PLUG in $(git diff --name-only origin/main HEAD | sed -n 's#^plugins/\([^/]*\)/.*#\1#p' | sort -u); do
+      PJ="plugins/$PLUG/.claude-plugin/plugin.json"
+      [ -f "$PJ" ] || continue
+      MAIN=$(git show "origin/main:$PJ" 2>/dev/null | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' | head -1)
+      CUR=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$PJ" | head -1)
+      [ -n "$MAIN" ] && [ "$MAIN" = "$CUR" ] || continue
+      python3 - "$PJ" "$MAIN" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+a, b, c = (int(x) for x in sys.argv[2].split("."))
+d["version"] = f"{a}.{b}.{c + 1}"
+open(p, "w").write(json.dumps(d, indent=2) + "\n")
+PY
+      git add "$PJ" && BUMPED="$BUMPED $PLUG"
+    done
+    [ -z "$BUMPED" ] || quiet_commit -m "Bump$BUMPED past main after merging it"
+  }
   attempt() {
     git fetch -q origin main &&
-    { git merge-base --is-ancestor origin/main HEAD ||
-      git -c user.name="$(git log -1 --format=%an)" -c user.email="$(git log -1 --format=%ae)" \
-        merge -q --no-edit origin/main ||
-      { git merge --abort; false; }; } &&
+    { git merge-base --is-ancestor origin/main HEAD || merge_main; } &&
+    rebump &&
     SHA=$(git rev-parse HEAD) && B="sync/$(git rev-parse --short HEAD)" &&
     git push -q origin "$SHA:refs/heads/$B" &&
     # Reuse the branch's PR when an earlier attempt opened it.
