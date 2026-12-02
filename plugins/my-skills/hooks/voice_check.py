@@ -4,7 +4,9 @@
 Wired by this plugin's hooks/hooks.json:
   PreToolUse  email draft/send tools (Composio Gmail, Gmail connector) -> exit 2 blocks until clean,
               and blocks a body that shows a bare claude.ai artifact URL (anchor text only)
-  PostToolUse Write/Edit/MultiEdit on .md/.html/.txt, Notion page writes -> reports hits back to Claude
+  PostToolUse Write/Edit/MultiEdit on .md/.html/.txt, Notion page writes, ArtifactData store writes
+              -> reports hits back to Claude (ArtifactData: prose string values only, so copy a page
+              renders from its data store gets checked too)
               (an Edit or MultiEdit on .html lints the whole landed file, so Vale's parser skips <style>/<script>)
 
 The rules live with the voice skill (skills/house-voice/vale/ in this plugin). Judgment rules stay in the
@@ -106,6 +108,43 @@ def notion_texts(tool_input):
             yield tool_input[k]
 
 
+def _prose(v, out):
+    """Collect prose strings (a space, not a URL or path) from a JSON value."""
+    if isinstance(v, str):
+        if " " in v.strip() and not re.match(r"^(https?://|/|~/)", v.strip()):
+            out.append(v)
+    elif isinstance(v, dict):
+        for x in v.values():
+            _prose(x, out)
+    elif isinstance(v, list):
+        for x in v:
+            _prose(x, out)
+
+
+def _json_file(path):
+    try:
+        if path.endswith(".json") and os.path.getsize(path) < 5_000_000:
+            return json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def artifactdata_texts(tool_input):
+    out = []
+    for w in [tool_input] + list(tool_input.get("writes", []) or []):
+        if not isinstance(w, dict):
+            continue
+        for k in ("data", "value", "new_str"):
+            if k in w:
+                _prose(w[k], out)
+        if isinstance(w.get("file_path"), str):
+            _prose(_json_file(w["file_path"]), out)
+    if any(OFF in t for t in out):
+        return []
+    return out
+
+
 def file_texts(name, tool_input):
     path = tool_input.get("file_path", "")
     if not path.endswith(PROSE_EXT) or any(s in path for s in SKIP_PATHS) or path.endswith("MEMORY.md"):
@@ -167,6 +206,11 @@ def main():
         if "notion" in name:
             where = "Notion page"
             texts = list(notion_texts(ti))
+            ext = ".md"
+        elif name == "ArtifactData":
+            keys = [w.get("key") or w.get("path") for w in [ti] + list(ti.get("writes", []) or []) if isinstance(w, dict)]
+            where = "ArtifactData " + (", ".join(str(k) for k in keys if k)[:200] or "write")
+            texts = ["\n\n".join(artifactdata_texts(ti))] if artifactdata_texts(ti) else []
             ext = ".md"
         else:
             where, texts = file_texts(name, ti)
