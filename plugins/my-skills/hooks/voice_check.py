@@ -131,11 +131,16 @@ def _json_file(path):
 
 
 def artifactdata_texts(tool_input):
-    out = []
-    for w in [tool_input] + list(tool_input.get("writes", []) or []):
-        if not isinstance(w, dict):
-            continue
-        for k in ("data", "value", "new_str"):
+    """Prose from ArtifactData writes only: set, update, str_replace, and a batch's set/update entries."""
+    action, out = tool_input.get("action"), []
+    if action in ("set", "update", "str_replace"):
+        entries = [tool_input]
+    elif action == "batch":
+        entries = [w for w in tool_input.get("writes", []) or [] if isinstance(w, dict) and w.get("op") in ("set", "update")]
+    else:
+        return []
+    for w in entries:
+        for k in ("data", "new_str"):
             if k in w:
                 _prose(w[k], out)
         if isinstance(w.get("file_path"), str):
@@ -208,8 +213,9 @@ def main():
             texts = list(notion_texts(ti))
             ext = ".md"
         elif name == "ArtifactData":
-            keys = [w.get("key") or w.get("path") for w in [ti] + list(ti.get("writes", []) or []) if isinstance(w, dict)]
-            where = "ArtifactData " + (", ".join(str(k) for k in keys if k)[:200] or "write")
+            docs = [f"{w.get('collection')}/{w.get('doc_id')}" for w in [ti] + list(ti.get("writes", []) or [])
+                    if isinstance(w, dict) and w.get("collection")]
+            where = "ArtifactData " + (", ".join(docs)[:200] or "write")
             texts = ["\n\n".join(artifactdata_texts(ti))] if artifactdata_texts(ti) else []
             ext = ".md"
         else:
