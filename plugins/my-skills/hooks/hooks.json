@@ -14,7 +14,7 @@
        "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/nudges.py\"", "timeout": 10}]}
     ],
     "PostToolUse": [
-      {"matcher": "Write|Edit|MultiEdit|mcp__.*__notion-create-pages|mcp__.*__notion-update-page",
+      {"matcher": "Write|Edit|MultiEdit|mcp__.*__notion-create-pages|mcp__.*__notion-update-page|ArtifactData",
        "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/voice_check.py\"", "timeout": 30}]}
     ]
   }
