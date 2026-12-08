@@ -31,12 +31,31 @@ SKIP_PATHS = ("/node_modules/", "/.git/", "/private/tmp/", "/tmp/", "/vale/style
 STATE = os.path.expanduser("~/.claude/hooks/state")
 
 
+def transcripts(data):
+    """The session transcript, plus the subagent's own when the call comes from one.
+
+    A subagent's Skill loads land in <session transcript minus .jsonl>/subagents/agent-<agent_id>.jsonl, while
+    transcript_path still names the parent session's file, so a subagent that loaded the skill was still blocked.
+    Claude Code sends agent_id only when the hook fires inside a subagent.
+    """
+    main = data.get("transcript_path") or ""
+    out = [main]
+    aid = os.path.basename(str(data.get("agent_id") or ""))
+    if aid and main.endswith(".jsonl"):
+        out.append(os.path.join(main[:-len(".jsonl")], "subagents", f"agent-{aid}.jsonl"))
+    return out
+
+
 def skill_loaded(transcript, skill):
-    try:
-        with open(transcript, encoding="utf-8", errors="ignore") as f:
-            return any(skill in l and ('"Skill"' in l or "Base directory for this skill" in l) for l in f)
-    except (OSError, TypeError):
-        return False
+    """True when any of the given transcripts (a path or a list of paths) records a load of the skill."""
+    for t in transcript if isinstance(transcript, list) else [transcript]:
+        try:
+            with open(t, encoding="utf-8", errors="ignore") as f:
+                if any(skill in l and ('"Skill"' in l or "Base directory for this skill" in l) for l in f):
+                    return True
+        except (OSError, TypeError):
+            continue
+    return False
 
 
 def voice_loaded(transcript):
@@ -182,7 +201,7 @@ def main():
 
     if event == "PreToolUse":  # outbound email: voice skill loaded, then block until clean
         bodies = list(email_bodies(name, ti))
-        if bodies and not voice_loaded(data.get("transcript_path", "")):
+        if bodies and not voice_loaded(transcripts(data)):
             marker = os.path.join(STATE, f"voice-{data.get('session_id', 'x')}")
             if not os.path.exists(marker):
                 os.makedirs(STATE, exist_ok=True)
