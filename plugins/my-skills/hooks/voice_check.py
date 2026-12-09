@@ -109,6 +109,8 @@ def email_bodies(name, tool_input):
                 for k in BODY_KEYS:
                     if isinstance(args.get(k), str):
                         yield args[k]
+    elif "claude-code-remote" in name:
+        return  # a message to another Claude session, not an email
     else:  # Gmail connector: create_draft, update_draft, reply, send_message, forward
         for k in BODY_KEYS:
             if isinstance(tool_input.get(k), str):
