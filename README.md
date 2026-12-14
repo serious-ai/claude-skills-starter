@@ -24,7 +24,7 @@ The rest of this page is the manual route and the reference.
 - **Versions that bump themselves.** Installed plugins only update when the version moves. The pre-commit hook raises the patch version of every plugin that changed and validates the manifests.
 - **Every commit reaches every surface.** claude.ai and Cowork re-sync a marketplace only when a pull request merges into `main`, never on a plain push. The post-commit hook pushes each commit to its own `sync/` branch, opens a pull request and merges it, in the background.
 - **Rules that hold every run.** The `house-voice` skill ships a [Vale](https://vale.sh) style (a free, open-source prose linter). A hook in the plugin blocks outbound email drafts that break the rules, and flags them in files and Notion pages.
-- **Skills that fire when they should.** A skill's description only fires when the model happens to match it. `hooks/nudges.json` maps prompt patterns to the skill that should run, and holds the first new 80+ line code file of each session until `build-check` has run.
+- **Skills that fire when they should.** A skill's description only fires when the model happens to match it. `hooks/nudges.json` maps prompt patterns to the skill that should run, and holds the first new 80+ line code file of each session until `build-check` has run. Both gates look for the skill load in the session transcript, and a Claude Projects thread has no transcript file on disk, so `hooks/session_state.py` records each Skill load by session and the gates read that instead.
 - **Python that survives Homebrew upgrades.** Homebrew moves `python3` to a new version with none of your packages, and can leave broken package folders that make `pip` fail. `hooks/python_deps_check.py` runs at every session start, installs anything in `hooks/python_deps.json` that won't import, and repairs those folders. It stays silent when nothing is missing.
 - **A warning when the desktop app falls behind.** `hooks/desktop_sync_check.py` compares the desktop app's synced copy of your plugins with `main` at every session start, and speaks up once a plugin has trailed it for more than a day (macOS, with the repo cloned at `~/Developer/<repo name>`).
 - **End-of-turn auto-sync.** `scripts/autosync.sh` commits and pushes any uncommitted change after every Claude turn, for this repo and for your scheduled routines if you put them in git too.
@@ -100,6 +100,7 @@ plugins/my-skills/
   hooks/nudges.py + nudges.json      prompt patterns that name the skill to run
   hooks/python_deps_check.py         reinstalls the Python packages your hooks and scripts need
   hooks/desktop_sync_check.py        warns when the desktop app's copy of a plugin trails main
+  hooks/session_state.py             records Skill loads so the gates work with no transcript file
   skills/house-voice/                example skill, with vale/ rules
   skills/build-check/                example skill
 ```
