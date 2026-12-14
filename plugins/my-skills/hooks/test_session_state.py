@@ -78,7 +78,8 @@ class GatesWithoutTranscript(unittest.TestCase):
         return run("nudges.py", {
             "hook_event_name": "PreToolUse", "tool_name": "Write", "session_id": session,
             "transcript_path": self.MISSING,
-            "tool_input": {"file_path": os.path.join(ROOT, "new_tool.py"), "content": "x = 1\n" * 100}})
+            # nudges.py skips files under /tmp/, where Linux keeps temp folders, so name a path that never exists.
+            "tool_input": {"file_path": "/nonexistent-session-state-test/new_tool.py", "content": "x = 1\n" * 100}})
 
     def test_voice_gate_passes_once_the_skill_loaded(self):
         skill("v1", "my-skills:house-voice")
