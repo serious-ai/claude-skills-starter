@@ -46,9 +46,21 @@ def transcripts(data):
     return out
 
 
-def skill_loaded(transcript, skill):
-    """True when any of the given transcripts (a path or a list of paths) records a load of the skill."""
-    for t in transcript if isinstance(transcript, list) else [transcript]:
+def skill_loaded(transcript, skill, session_id=None):
+    """True when any of the given transcripts (a path or a list of paths) records a load of the skill.
+
+    A Claude Projects thread has no transcript file on disk, so when none of them exists the session's
+    state file (session_state.py, filled by PostToolUse on the Skill tool) answers instead.
+    """
+    paths = transcript if isinstance(transcript, list) else [transcript]
+    if session_id and not any(t and os.path.exists(t) for t in paths):
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import session_state
+            return session_state.skill_seen(session_id, skill)
+        except Exception:
+            return False
+    for t in paths:
         try:
             with open(t, encoding="utf-8", errors="ignore") as f:
                 if any(skill in l and ('"Skill"' in l or "Base directory for this skill" in l) for l in f):
@@ -58,8 +70,8 @@ def skill_loaded(transcript, skill):
     return False
 
 
-def voice_loaded(transcript):
-    return skill_loaded(transcript, VOICE_SKILL)
+def voice_loaded(transcript, session_id=None):
+    return skill_loaded(transcript, VOICE_SKILL, session_id)
 
 
 # A claude.ai artifact link sits in anchor text, never as a bare URL the recipient sees. Share the artifact
@@ -203,7 +215,7 @@ def main():
 
     if event == "PreToolUse":  # outbound email: voice skill loaded, then block until clean
         bodies = list(email_bodies(name, ti))
-        if bodies and not voice_loaded(transcripts(data)):
+        if bodies and not voice_loaded(transcripts(data), data.get("session_id")):
             marker = os.path.join(STATE, f"voice-{data.get('session_id', 'x')}")
             if not os.path.exists(marker):
                 os.makedirs(STATE, exist_ok=True)

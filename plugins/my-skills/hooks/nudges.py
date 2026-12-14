@@ -7,7 +7,8 @@ against the patterns in nudges.json and adds one line of context naming the skil
 
 UserPromptSubmit: one line per matching rule.
 PreToolUse Write: the first NEW code file of MIN_LINES+ lines in a session is held once, unless the
-  "before_new_code" skill already ran this session. Re-issuing the same Write goes through.
+  "before_new_code" skill already ran this session (read from the transcript, or from session_state.py
+  when there is no transcript file, as in a Claude Projects thread). Re-issuing the same Write goes through.
 
 Edit nudges.json, not this file. Never fails the caller: internal errors exit 0.
 """
@@ -23,7 +24,19 @@ def load():
         return json.load(f)
 
 
-def skill_loaded(transcript, name):
+def skill_loaded(transcript, name, session_id=None):
+    """True if the Skill tool ran `name` (any plugin prefix) earlier in this session.
+
+    With no transcript file on disk (a Claude Projects thread), session_state.py's record of Skill
+    loads answers instead.
+    """
+    if session_id and not (transcript and os.path.exists(transcript)):
+        try:
+            sys.path.insert(0, HERE)
+            import session_state
+            return session_state.skill_seen(session_id, name)
+        except Exception:
+            return False
     try:
         with open(transcript, encoding="utf-8", errors="ignore") as f:
             return any(name in l and ('"Skill"' in l or "Base directory for this skill" in l) for l in f)
@@ -47,7 +60,7 @@ def main():
         path, content = ti.get("file_path", ""), ti.get("content", "")
         if (not path.endswith(CODE_EXT) or os.path.exists(path) or path.startswith(("/tmp/", "/private/tmp/"))
                 or content.count("\n") < gate.get("min_lines", 80)
-                or skill_loaded(d.get("transcript_path", ""), gate["skill"])):
+                or skill_loaded(d.get("transcript_path", ""), gate["skill"], d.get("session_id"))):
             return
         os.makedirs(STATE, exist_ok=True)
         marker = os.path.join(STATE, f"new-code-{d.get('session_id', 'x')}")
