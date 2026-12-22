@@ -4,7 +4,7 @@
 Wired by this plugin's hooks/hooks.json:
   PreToolUse  email draft/send tools (Composio Gmail, Gmail connector) -> exit 2 blocks until clean,
               and blocks a body that shows a bare claude.ai artifact URL (anchor text only)
-  PostToolUse Write/Edit/MultiEdit on .md/.html/.txt, Notion page writes, ArtifactData store writes
+  PostToolUse Write/Edit/MultiEdit on .md/.html/.txt, Notion page writes, artifact database writes
               -> reports hits back to Claude (ArtifactData: prose string values only, so copy a page
               renders from its data store gets checked too)
               (an Edit or MultiEdit on .html lints the whole landed file, so Vale's parser skips <style>/<script>)
@@ -15,6 +15,8 @@ skill's SKILL.md. Skips: email subjects, headings and code (Vale scopes), any te
 Never fails the caller: any internal error exits 0 silently.
 """
 import json, os, re, subprocess, sys, tempfile
+
+import artifact_db
 
 VOICE_SKILL = "house-voice"   # the skill whose vale/ folder holds the rules, and that must load before an email
 VALE = os.environ.get("VALE_BIN", "vale")   # Vale on PATH, or set VALE_BIN
@@ -245,7 +247,8 @@ def main():
             where = "Notion page"
             texts = list(notion_texts(ti))
             ext = ".md"
-        elif name == "ArtifactData":
+        elif artifact_db.normalize(name, ti) is not None:
+            ti = artifact_db.normalize(name, ti)
             docs = [f"{w.get('collection')}/{w.get('doc_id')}" for w in [ti] + list(ti.get("writes", []) or [])
                     if isinstance(w, dict) and w.get("collection")]
             where = "ArtifactData " + (", ".join(docs)[:200] or "write")
