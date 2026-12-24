@@ -3,11 +3,11 @@
 
 The wiring and shape tests run anywhere. The lint tests need Vale and skip without it.
 """
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import artifact_db
+import artifact_db, voice_check
 
 HOOK = os.path.join(HERE, "voice_check.py")
 VALE = shutil.which(os.environ.get("VALE_BIN", "vale"))
@@ -19,9 +19,9 @@ class Wiring(unittest.TestCase):
     def test_hooks_json_runs_the_voice_check_on_every_write_tool(self):
         with open(os.path.join(HERE, "hooks.json")) as f:
             groups = json.load(f)["hooks"]["PostToolUse"]
-        matchers = [g["matcher"].split("|") for g in groups if any("voice_check.py" in h["command"] for h in g["hooks"])]
-        for tool in ("ArtifactData", P + "db_write", P + "db_write_files", P + "db_str_replace"):
-            self.assertTrue(any(tool in m for m in matchers), f"voice_check.py never runs on {tool}")
+        matchers = [g["matcher"] for g in groups if any("voice_check.py" in h["command"] for h in g["hooks"])]
+        for tool in ("ArtifactData", P + "db_write", P + "db_write_files", P + "db_str_replace", "mcp__Another_Name__db_write"):
+            self.assertTrue(any(re.fullmatch(m, tool) for m in matchers), f"voice_check.py never runs on {tool}")
 
     def test_new_calls_take_the_old_shape(self):
         out = artifact_db.normalize(P + "db_write", {"slug": "s", "ops": [{"op": "merge", "path": "plan/current", "data": BAD}]})
@@ -32,6 +32,11 @@ class Wiring(unittest.TestCase):
         self.assertEqual(artifact_db.normalize("ArtifactData", old), old)
         for name in (P + "db_get", P + "publish_files", "Write"):
             self.assertIsNone(artifact_db.normalize(name, {"slug": "s"}))
+        self.assertIsNotNone(artifact_db.normalize("mcp__Another_Name__db_write", {"slug": "s", "ops": []}))
+
+    def test_forward_note_is_read_and_session_messages_are_not(self):
+        self.assertEqual(list(voice_check.email_bodies("mcp__mail__forward", {"forwardText": "See below"})), ["See below"])
+        self.assertEqual(list(voice_check.email_bodies("mcp__ccd_session_mgmt__send_message", {"message": "Hi"})), [])
 
 
 @unittest.skipUnless(VALE, "Vale not installed")
