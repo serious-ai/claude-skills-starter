@@ -7,7 +7,7 @@ import json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import artifact_db
+import artifact_db, voice_check
 
 HOOK = os.path.join(HERE, "voice_check.py")
 VALE = shutil.which(os.environ.get("VALE_BIN", "vale"))
@@ -32,6 +32,11 @@ class Wiring(unittest.TestCase):
         self.assertEqual(artifact_db.normalize("ArtifactData", old), old)
         for name in (P + "db_get", P + "publish_files", "Write"):
             self.assertIsNone(artifact_db.normalize(name, {"slug": "s"}))
+        self.assertIsNotNone(artifact_db.normalize("mcp__Another_Name__db_write", {"slug": "s", "ops": []}))
+
+    def test_forward_note_is_read_and_session_messages_are_not(self):
+        self.assertEqual(list(voice_check.email_bodies("mcp__mail__forward", {"forwardText": "See below"})), ["See below"])
+        self.assertEqual(list(voice_check.email_bodies("mcp__ccd_session_mgmt__send_message", {"message": "Hi"})), [])
 
 
 @unittest.skipUnless(VALE, "Vale not installed")
