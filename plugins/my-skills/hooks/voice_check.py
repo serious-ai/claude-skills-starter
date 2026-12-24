@@ -25,7 +25,7 @@ OFF = "voice-check: off"
 
 EMAIL_SLUGS = {"GMAIL_CREATE_EMAIL_DRAFT", "GMAIL_UPDATE_DRAFT", "GMAIL_SEND_EMAIL",
                "GMAIL_REPLY_TO_THREAD", "GMAIL_SEND_DRAFT", "GMAIL_FORWARD_MESSAGE"}
-BODY_KEYS = ("body", "html_body", "htmlBody", "text", "message", "content", "plain_text")
+BODY_KEYS = ("body", "html_body", "htmlBody", "text", "message", "content", "plain_text", "forwardText")
 PROSE_EXT = (".md", ".html", ".txt")
 SKIP_PATHS = ("/node_modules/", "/.git/", "/private/tmp/", "/tmp/", "/vale/styles/")
 
@@ -123,7 +123,7 @@ def email_bodies(name, tool_input):
                 for k in BODY_KEYS:
                     if isinstance(args.get(k), str):
                         yield args[k]
-    elif "claude-code-remote" in name:
+    elif "claude-code-remote" in name or "ccd_session_mgmt" in name:
         return  # a message to another Claude session, not an email
     else:  # Gmail connector: create_draft, update_draft, reply, send_message, forward
         for k in BODY_KEYS:

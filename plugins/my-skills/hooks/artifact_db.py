@@ -5,7 +5,9 @@ db_str_replace on December 21, 2026. Those calls carry a slug, a `collection/id`
 so a check keyed on ArtifactData stops seeing the writes. `normalize` turns the new calls into the
 ArtifactData shape the checks already read, and passes ArtifactData itself through unchanged.
 """
-PREFIX = "mcp__claude-artifacts__"
+import re
+
+TOOL = re.compile(r"mcp__.+__(db_write|db_write_files|db_str_replace)")   # the server's name varies by surface
 OPS = {"set": "set", "merge": "update", "update": "update", "delete": "delete"}
 
 
@@ -19,15 +21,14 @@ def normalize(name, tool_input):
     ti = tool_input if isinstance(tool_input, dict) else {}
     if name == "ArtifactData":
         return ti
-    if not str(name or "").startswith(PREFIX):
+    m = TOOL.fullmatch(str(name or ""))
+    if not m:
         return None
     slug = str(ti.get("slug") or "")
-    tool = name[len(PREFIX):]
+    tool = m.group(1)
     if tool == "db_str_replace":
         return {"action": "str_replace", "url": slug, "field": ti.get("field"), "old_str": ti.get("old_str"),
                 "new_str": ti.get("new_str"), **_doc(ti.get("path"))}
-    if tool not in ("db_write", "db_write_files"):
-        return None
     writes = []
     for w in ti.get("ops" if tool == "db_write" else "files") or []:
         if isinstance(w, dict):

@@ -3,7 +3,7 @@
 
 The wiring and shape tests run anywhere. The lint tests need Vale and skip without it.
 """
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -19,9 +19,9 @@ class Wiring(unittest.TestCase):
     def test_hooks_json_runs_the_voice_check_on_every_write_tool(self):
         with open(os.path.join(HERE, "hooks.json")) as f:
             groups = json.load(f)["hooks"]["PostToolUse"]
-        matchers = [g["matcher"].split("|") for g in groups if any("voice_check.py" in h["command"] for h in g["hooks"])]
-        for tool in ("ArtifactData", P + "db_write", P + "db_write_files", P + "db_str_replace"):
-            self.assertTrue(any(tool in m for m in matchers), f"voice_check.py never runs on {tool}")
+        matchers = [g["matcher"] for g in groups if any("voice_check.py" in h["command"] for h in g["hooks"])]
+        for tool in ("ArtifactData", P + "db_write", P + "db_write_files", P + "db_str_replace", "mcp__Another_Name__db_write"):
+            self.assertTrue(any(re.fullmatch(m, tool) for m in matchers), f"voice_check.py never runs on {tool}")
 
     def test_new_calls_take_the_old_shape(self):
         out = artifact_db.normalize(P + "db_write", {"slug": "s", "ops": [{"op": "merge", "path": "plan/current", "data": BAD}]})
