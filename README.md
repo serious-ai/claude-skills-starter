@@ -97,6 +97,7 @@ plugins/my-skills/
   .claude-plugin/plugin.json         name, version, description
   hooks/hooks.json                   wires the hooks below into Claude Code
   hooks/voice_check.py               runs the Vale rules on email drafts, files and Notion writes
+  hooks/composio_call.py             reads a Composio call in any form, refuses one it can't read
   hooks/nudges.py + nudges.json      prompt patterns that name the skill to run
   hooks/python_deps_check.py         reinstalls the Python packages your hooks and scripts need
   hooks/desktop_sync_check.py        warns when the desktop app's copy of a plugin trails main
