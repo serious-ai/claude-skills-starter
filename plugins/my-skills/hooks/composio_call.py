@@ -17,7 +17,7 @@ def _parse(v):
     """v, with JSON text decoded. Text can be encoded twice, so look twice."""
     for _ in range(2):
         if isinstance(v, str):
-            v = json.loads(v) if v.strip() else None
+            v = json.loads(v, strict=False) if v.strip() else None
     return v
 
 
