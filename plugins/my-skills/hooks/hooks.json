@@ -9,6 +9,8 @@
                  {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session_state.py\"", "timeout": 10}]}
     ],
     "PreToolUse": [
+      {"matcher": "mcp__.*__COMPOSIO_MULTI_EXECUTE_TOOL",
+       "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/composio_call.py\"", "timeout": 10}]},
       {"matcher": "mcp__.*__(create_draft|update_draft|reply|send_message|forward)|mcp__.*__COMPOSIO_MULTI_EXECUTE_TOOL",
        "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/voice_check.py\"", "timeout": 30}]},
       {"matcher": "Write",

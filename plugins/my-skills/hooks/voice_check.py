@@ -17,6 +17,7 @@ Never fails the caller: any internal error exits 0 silently.
 import json, os, re, subprocess, sys, tempfile
 
 import artifact_db
+from composio_call import tools_of
 
 VOICE_SKILL = "house-voice"   # the skill whose vale/ folder holds the rules, and that must load before an email
 VALE = os.environ.get("VALE_BIN", "vale")   # Vale on PATH, or set VALE_BIN
@@ -117,7 +118,7 @@ def ext_for(text):
 def email_bodies(name, tool_input):
     """Yield body strings from an email-sending tool call (subjects are skipped on purpose)."""
     if name.endswith("COMPOSIO_MULTI_EXECUTE_TOOL"):
-        for t in tool_input.get("tools", []):
+        for t in tools_of(tool_input):
             if t.get("tool_slug") in EMAIL_SLUGS:
                 args = t.get("arguments", {})
                 for k in BODY_KEYS:
