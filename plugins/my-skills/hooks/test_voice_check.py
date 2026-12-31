@@ -38,6 +38,11 @@ class Wiring(unittest.TestCase):
         self.assertEqual(list(voice_check.email_bodies("mcp__mail__forward", {"forwardText": "See below"})), ["See below"])
         self.assertEqual(list(voice_check.email_bodies("mcp__ccd_session_mgmt__send_message", {"message": "Hi"})), [])
 
+    def test_composio_reply_and_forward_text_is_read(self):
+        for slug, key in (("GMAIL_REPLY_TO_THREAD", "message_body"), ("GMAIL_FORWARD_MESSAGE", "additional_text")):
+            call = {"tools": [{"tool_slug": slug, "arguments": {key: "Hi"}}]}
+            self.assertEqual(list(voice_check.email_bodies("mcp__x__COMPOSIO_MULTI_EXECUTE_TOOL", call)), ["Hi"])
+
 
 @unittest.skipUnless(VALE, "Vale not installed")
 class Lint(unittest.TestCase):
