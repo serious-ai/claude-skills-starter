@@ -26,7 +26,8 @@ OFF = "voice-check: off"
 
 EMAIL_SLUGS = {"GMAIL_CREATE_EMAIL_DRAFT", "GMAIL_UPDATE_DRAFT", "GMAIL_SEND_EMAIL",
                "GMAIL_REPLY_TO_THREAD", "GMAIL_SEND_DRAFT", "GMAIL_FORWARD_MESSAGE"}
-BODY_KEYS = ("body", "html_body", "htmlBody", "text", "message", "content", "plain_text", "forwardText")
+BODY_KEYS = ("body", "html_body", "htmlBody", "text", "message", "content", "plain_text", "forwardText",
+             "message_body", "additional_text")  # Composio GMAIL_REPLY_TO_THREAD and GMAIL_FORWARD_MESSAGE
 PROSE_EXT = (".md", ".html", ".txt")
 SKIP_PATHS = ("/node_modules/", "/.git/", "/private/tmp/", "/tmp/", "/vale/styles/")
 
